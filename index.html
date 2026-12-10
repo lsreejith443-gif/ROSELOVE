@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#210006">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%23a70832%27 stroke=%27%23ff9eb8%27 d=%27M16 2 30 16 16 30 2 16Z%27/%3E%3Cpath fill=%27%23ff8ba5%27 d=%27M16 2 16 16 2 16Z%27/%3E%3C/svg%3E">
-<meta name="reverie-daily" content="off">
+<meta name="reverie-daily" content="on">
 <meta name="reverie-api" content="">
 <title>Ruby Reverie — A love letter in glass</title>
 <style>
@@ -222,8 +222,6 @@ const scheduled=hasSharedLetter || daily;
 let status=scheduled?'loading':'demo', phase='rose', serverAt=0, unlockAt=0, nextUnlockAt=0, reference=0;
 let frameTimer, pollTimer;
 let request=null;
-const dayFormat=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
-const timeFormat=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kolkata'});
 
 function paint() {
   clearTimeout(frameTimer);
@@ -232,8 +230,7 @@ function paint() {
   countdown.hidden=status!=='locked'||remaining<=0;
   trigger.disabled=phase!=='rose'||!['demo','ready'].includes(status);
   const hints={demo:'Touch the rose to begin',ready:'Touch the rose to open your letter',
-    locked:remaining>0?(daily?'Letter unlocks '+dayFormat.format(unlockAt)+' at '+timeFormat.format(unlockAt)+' IST.':
-      'The rose opens when its time comes.'):'Checking the unlock time…',
+    locked:remaining>0?'The rose opens when its time comes.':'Checking the unlock time…',
     loading:'Checking your letter…',missing:'No letter is scheduled for today.',unavailable:'This letter is unavailable.',
     offline:'The letter service is temporarily unavailable.'};
   $('hint').textContent=hints[status];
@@ -255,7 +252,7 @@ async function refresh() {
       if(!daily && !/^[A-Za-z0-9_-]{32}$/.test(token)) { status='unavailable';return null; }
       const url=new URL(daily?'/api/daily-letter':(api||location.origin)+'/api/letter',location.origin);
       if(!daily) url.searchParams.set('id',token);
-      const result=await fetch(url,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(7000)});
+      const result=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});
       if(result.status===404) {status='unavailable';return null;}
       if(!result.ok) throw Error('Unavailable');
       const value=await result.json();
@@ -620,13 +617,7 @@ if (!document.documentElement.classList.contains('lite-rose')) {
 const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
 
 const canvas = document.querySelector('#roseCanvas');
-const fallback = document.querySelector('#roseFallback');
 const renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-const webgl = renderer.getContext();
-canvas.addEventListener('webglcontextlost',()=>{
-  canvas.style.visibility='hidden';
-  fallback.hidden=false;
-});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 renderer.setClearColor(0x000000,0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -759,7 +750,7 @@ new ResizeObserver(([entry])=>{
   camera.updateProjectionMatrix();
 }).observe(canvas);
 function render(now) {
-  if(document.hidden || webgl.isContextLost()) return;
+  if(document.hidden) return;
   const t=now*.001;
   const motion=reduced.matches?0:1;
   const dissolve=start?Math.min(1,(now-start)/1250):0;
@@ -780,10 +771,7 @@ function render(now) {
   stem.scale.setScalar(1-spread*.85);
   canvas.style.opacity=String(1-dissolve);
   renderer.render(scene,camera);
-  if(!webgl.isContextLost()) {
-    canvas.style.visibility='';
-    fallback.hidden=true;
-  }
+  document.querySelector('#roseFallback').hidden=true;
 }
 renderer.setAnimationLoop(render);
 
